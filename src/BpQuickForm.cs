@@ -35,7 +35,7 @@ public class BpQuickForm:Form {
  readonly bool settingsOnly;
  public BpQuickForm(int count,string outDir,bool settingsOnly=false,List<double[]> frameSizes=null,List<string> styles=null){
   this.settingsOnly=settingsOnly;var p=BpPreferences.Current;OutDir=outDir;
-  Text=settingsOnly?"Evan-打印设置 | v2.1.2":"Evan-批打到文件 | "+count+" 张图纸";
+  Text=settingsOnly?"Evan-打印设置 | v2.1.3":"Evan-批打到文件 | "+count+" 张图纸";
   ClientSize=new Size(600,355);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;Font=new Font("Microsoft YaHei UI",9);
   var opts=new GroupBox{Text="打印设置",Location=new Point(12,8),Size=new Size(576,116)};
   opts.Controls.Add(new Label{Text="纸张",Location=new Point(12,27),AutoSize=true});
@@ -96,6 +96,7 @@ public class BpQuickForm:Form {
  static CheckBox Check(string text,int x,int y,bool value){return new CheckBox{Text=text,Location=new Point(x,y),AutoSize=true,Checked=value};}
 }
 }
+
 
 
 

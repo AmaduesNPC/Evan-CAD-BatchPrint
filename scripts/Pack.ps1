@@ -19,11 +19,12 @@ Copy-Item "$root\README.md" "$payload\README.txt"
 $zip=Join-Path $stage 'payload.zip'
 Compress-Archive -Path "$payload\*" -DestinationPath $zip
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $csc /nologo /target:exe /platform:x64 /optimize+ "/out:$dist\Evan_2.1.2_Test_Setup.exe" "/resource:$zip,payload.zip" /r:System.Windows.Forms.dll /r:System.Xml.Linq.dll /r:System.IO.Compression.dll /r:System.Core.dll "$root\installer\Setup.cs"
+& $csc /nologo /target:exe /platform:x64 /optimize+ "/out:$dist\Evan_2.1.3_Test_Setup.exe" "/resource:$zip,payload.zip" /r:System.Windows.Forms.dll /r:System.Xml.Linq.dll /r:System.IO.Compression.dll /r:System.Core.dll "$root\installer\Setup.cs"
 if($LASTEXITCODE){throw 'Installer build failed'}
 foreach($t in @('GstarCAD2026','ZWCAD2026')){
  $d=Join-Path $stage $t;Copy-Target $t $d
  Copy-Item "$payload\LICENSE-BPPlot.txt","$payload\LICENSE-PDFsharp.txt","$payload\README.txt" $d
- Compress-Archive -Path "$d\*" -DestinationPath "$dist\Evan-2.1.2-$t-TEST.zip" -Force
+ Compress-Archive -Path "$d\*" -DestinationPath "$dist\Evan-2.1.3-$t-TEST.zip" -Force
 }
 Get-ChildItem $dist -File|Get-FileHash
+

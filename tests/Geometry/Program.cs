@@ -37,5 +37,35 @@ var pfs=FrameEngine.PerimeterFingerprint(b1,perimeter.Select(p=>new FrameEngine.
 Assert(FrameLibrary.Valid(pf)&&pf==pfs,"perimeter scale match");
 Assert(FrameEngine.PerimeterFingerprint(b0,primitives.Take(4))==null,"bare rectangle cannot be learned");
 Console.WriteLine("PASS: perimeter structural fingerprint, scaling, bare rectangle rejection.");
-Console.WriteLine("PASS: synthetic geometry; unseen four-stitched-side rectangle; open gap; pending vs auto; normalized fingerprint; persistent library import/dedupe/validation.");
+Console.WriteLine("PASS: geometry mechanisms; unseen four-stitched-side rectangle; open gap; pending vs auto; normalized fingerprint; persistent library import/dedupe/validation.");
+FrameEvidence Sheet(double x,double y,double w,double h,string k="散线")=>E(x,y,w,h,k,true,true);
+List<FrameRules.Bounds> Content(FrameRules.Bounds b){
+ var c=new List<FrameRules.Bounds>();
+ for(int i=0;i<4;i++)c.Add(new FrameRules.Bounds(b.X+b.W*.6,b.Y+b.H*(.025+i*.03),b.W*.37,0));
+ for(int i=0;i<3;i++)c.Add(new FrameRules.Bounds(b.X+b.W*(.6+i*.16),b.Y+b.H*.025,0,b.H*.09));
+ c.Add(new FrameRules.Bounds(b.X+b.W*.2,b.Y+b.H*.4,b.W*.5,b.H*.15));
+ return c;
+}
+var outer=Sheet(0,0,42000,29700);var inset=Sheet(2000,500,39500,28700);
+var beam=Sheet(4000,7000,15700,2050);
+var beam2=Sheet(24000,9000,15850,2050);
+var table=Sheet(25000,700,15000,4000);
+var other=Sheet(43000,0,42000,29700);var otherInset=Sheet(45000,500,39500,28700);
+var group=Sheet(-100,-100,85200,29900);
+var all2=new[]{outer,inset,beam,beam2,table,other,otherInset,group};
+var geo=Content(outer.Box).Concat(Content(other.Box)).Concat(all2.Select(x=>x.Box)).Concat(new[]{new FrameRules.Bounds(4500,7500,100,100),new FrameRules.Bounds(25000,9500,100,100)}).ToList();
+var resolved=FrameEngine.Resolve(all2,e=>e,e=>2,geo,true);
+Assert(resolved.Count(x=>x.Recommended)==2&&outer.Recommended&&other.Recommended,"only 2 outer sheets");
+Assert(!inset.Recommended&&!beam.Recommended&&!beam2.Recommended&&!table.Recommended&&!group.Recommended,"beam/table/group excluded");
+Assert(FrameLibrary.Valid(outer.StructureFingerprint),"stable structural signature");
+var scaledOuter=Sheet(200000,100000,4200,2970);
+var scaledInset=Sheet(200201,100050,3949,2870);
+var scaleGeo=Content(scaledOuter.Box);scaleGeo.Add(new FrameRules.Bounds(201000,101200,300,400));
+var f2=SheetStructure.Analyze(scaledOuter.Box,new[]{scaledOuter.Box,scaledInset.Box},scaleGeo);
+Assert(SheetStructure.Match(outer.StructureFingerprint,f2.Signature),"slight variation and scale");
+var lib2=new FrameLibrary();Assert(lib2.Add(outer.StructureFingerprint,"sheet")&&lib2.Match(f2.Signature),"structural match saved");
+Assert(lib2.Reject(sig,"bad")&&!lib2.Match(sig)&&lib2.IsRejected(sig),"negative exact overrides");
+var saved=Path.Combine(Path.GetTempPath(),"evan-sheet-"+Guid.NewGuid()+".json");
+try{lib2.Save(saved);var again=FrameLibrary.Read(saved);Assert(again.Match(f2.Signature)&&again.IsRejected(sig),"new library persists");}finally{File.Delete(saved);}
+Console.WriteLine("PASS: true double borders vs beam/table/group, structural learning invariant to scale and content, tolerant margins, negative exact sample and persistence.");
 

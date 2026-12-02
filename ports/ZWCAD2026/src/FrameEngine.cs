@@ -12,8 +12,9 @@ namespace Evan {
  // Pure geometry/evidence layer. No CAD API and no dependency on drawing names.
  public sealed class FrameEvidence {
   public FrameRules.Bounds Box;
-  public string Kind,Label,Fingerprint;
+  public string Kind,Label,Fingerprint,StructureFingerprint;
   public bool ExplicitName,Border,HasContent,LegacyRecommended,Learned,ExplicitSelection;
+  public bool DoubleBorder,TitleCorner,StandardRatio,Rejected;
   public int InteriorCount;
   public int Score;
   public string Reason;
@@ -32,42 +33,70 @@ namespace Evan {
     int peers=items.Count(f=>!ReferenceEquals(e,f)&&f.Kind==e.Kind&& !FrameRules.Contains(e.Box,f.Box)&&!FrameRules.Contains(f.Box,e.Box)&&Math.Abs(f.Box.W/f.Box.H-e.Box.W/e.Box.H)<=.015&&Math.Abs(f.Box.W/e.Box.W-1)<=.03);
     if(peers>=2){s+=10;reasons.Add("同尺寸重复");}
     if(e.LegacyRecommended){s+=15;reasons.Add("外框层级");}
+    if(e.DoubleBorder){s+=25;reasons.Add("内外框配对");}
+    if(e.TitleCorner){s+=20;reasons.Add("角部标题栏结构");}
     if(e.Learned){s+=65;reasons.Add("已学习几何");}
     if(e.ExplicitSelection){s+=100;reasons.Add("用户指定");}
     e.Score=Math.Min(100,s);
     // Keep 1.1's conservative baseline; newly discovered geometry is review-first.
     // A learned pattern is eligible only with an independently detected border.
-    e.Recommended=e.ExplicitSelection||(e.LegacyRecommended&&e.Score>=40)||(e.Learned&&e.Border&&(e.Kind=="图块"||e.HasContent)&&e.Score>=65);
+    e.Recommended=e.ExplicitSelection||(!e.Rejected&&(
+      (e.Kind=="图块"&&e.ExplicitName&&e.LegacyRecommended)||
+      (e.Border&&e.HasContent&&e.DoubleBorder&&(e.StandardRatio||e.TitleCorner))||
+      (e.Learned&&e.Border&&(e.Kind=="图块"||e.HasContent))));
+    if(e.Rejected&&!e.ExplicitSelection){e.Score=Math.Min(e.Score,44);reasons.Add("已排除样本");}
+    else if(!e.Recommended&&e.Kind!="图块"&&!e.DoubleBorder){e.Score=Math.Min(e.Score,44);reasons.Add("单矩形证据不足");}
     e.Reason=string.Join(" / ",reasons);
    }
-   // Conflicting learned vs established boundaries remain review-only unless explicitly chosen.
-   foreach(var e in items.Where(x=>x.Recommended&&!x.ExplicitSelection&&!x.LegacyRecommended)){
-    if(items.Any(f=>!ReferenceEquals(e,f)&&f.LegacyRecommended&&Overlap(e.Box,f.Box)>.80)) {
-     e.Recommended=false;e.Reason+=" / 与既有外框重叠";
+   // Resolve actual sheet relationships after evidence scoring. Weak large enclosures cannot
+   // suppress valid child sheets; multiple independently supported children beat group borders.
+   var recommended=items.Where(e=>e.Recommended).ToList();
+   foreach(var e in recommended.Where(e=>!e.ExplicitSelection)){
+    var kids=recommended.Where(k=>!ReferenceEquals(e,k)&&SheetStructure.Inside(e.Box,k.Box)&&k.Box.W*k.Box.H<e.Box.W*e.Box.H*.65).ToList();
+    if(kids.Any(k=>kids.Any(q=>!ReferenceEquals(k,q)&&Overlap(k.Box,q.Box)<.12))){
+     e.Recommended=false;e.Score=Math.Min(e.Score,44);e.Reason+=" / 多张独立图框的总包络";
     }
    }
-   foreach(var e in items.Where(x=>!x.Recommended&&!x.Learned)){
-    if(items.Any(f=>f.Recommended&&Overlap(e.Box,f.Box)>.90)){
-      e.Score=Math.Min(e.Score,44);e.Reason+=" / 与推荐图框重叠";
-    }
+   var accepted=new List<FrameEvidence>();
+   int Priority(FrameEvidence e)=>e.ExplicitSelection?5:e.Kind=="图块"&&e.ExplicitName?4:e.DoubleBorder&&e.TitleCorner?3:e.DoubleBorder?2:1;
+   foreach(var e in items.Where(x=>x.Recommended).OrderByDescending(Priority).ThenByDescending(x=>x.Box.W*x.Box.H)){
+    if(!e.ExplicitSelection&&accepted.Any(f=>!ReferenceEquals(f,e)&&Overlap(e.Box,f.Box)>.80)){
+     e.Recommended=false;e.Score=Math.Min(e.Score,44);e.Reason+=" / 与可信图框重叠";
+    }else accepted.Add(e);
+   }
+   foreach(var e in items.Where(x=>!x.Recommended)){
+    if(accepted.Any(f=>Overlap(e.Box,f.Box)>.90)){e.Score=Math.Min(e.Score,44);e.Reason+=" / 图框内部或重复边界";}
+   }
+   var possible=items.Where(e=>!e.Recommended&&!e.Rejected&&e.Border&&e.HasContent&&e.StandardRatio&&e.InteriorCount>=5&&!accepted.Any(f=>Overlap(e.Box,f.Box)>.9)).ToList();
+   var repeated=possible.Where(e=>possible.Count(q=>!ReferenceEquals(e,q)&&Overlap(e.Box,q.Box)<.05&&Math.Abs(q.Box.W/e.Box.W-1)<.012&&Math.Abs(q.Box.H/e.Box.H-1)<.012)>=2).ToList();
+   foreach(var e in repeated){
+    if(repeated.Any(q=>!ReferenceEquals(e,q)&&SheetStructure.Inside(q.Box,e.Box)))continue;
+    e.Score=Math.Max(e.Score,45);e.Reason+=" / 同规格独立外框待确认";
    }
   }
-  // Central decision stage shared by the CAD adapter and offline regression.
-  public static List<T> Resolve<T>(IEnumerable<T> source,Func<T,FrameEvidence> evidence,Func<T,int> rank,IEnumerable<FrameRules.Bounds> geometry,bool includePending){
+  public static List<T> Resolve<T>(IEnumerable<T> source,Func<T,FrameEvidence> evidence,Func<T,int> rank,IEnumerable<FrameRules.Bounds> geometry,bool includePending,FrameLibrary library=null){
    var all=source.ToList();var contents=geometry.ToList();
+   var borders=all.Select(evidence).Where(e=>e.Border).Select(e=>e.Box).ToList();
    foreach(var f in all){
     var e=evidence(f);e.HasContent=FrameRules.HasInteriorContent(e.Box,contents);
     e.InteriorCount=contents.Count(b=>FrameRules.Contains(e.Box,b)&&b.W*b.H<e.Box.W*e.Box.H*.8);
-    if(e.Kind!="图块")e.LegacyRecommended=e.LegacyRecommended&&e.HasContent;
+    if(e.Kind!="图块"&&e.Border){
+     var structure=SheetStructure.Analyze(e.Box,borders,contents);
+     e.DoubleBorder=structure.DoubleBorder;e.TitleCorner=structure.TitleCorner;e.StandardRatio=structure.StandardRatio;e.StructureFingerprint=structure.Signature;
+    }
+    if(library!=null){
+     e.Rejected=library.IsRejected(e.Fingerprint)||library.IsRejected(e.StructureFingerprint);
+     e.Learned=!e.Rejected&&(library.Match(e.Fingerprint)||library.Match(e.StructureFingerprint));
+    }
    }
-   var established=FrameRules.MixedOuterOrder(all.Where(f=>evidence(f).LegacyRecommended),f=>evidence(f).Box.X,f=>evidence(f).Box.Y,f=>evidence(f).Box.W,f=>evidence(f).Box.H,rank);
-   var known=new HashSet<T>(established);
-   foreach(var f in all){var e=evidence(f);e.LegacyRecommended=known.Contains(f);e.ExplicitSelection=e.ExplicitSelection&&e.LegacyRecommended;}
+   var explicitOnly=all.Where(f=>evidence(f).ExplicitSelection).ToList();
+   var explicitOuter=new HashSet<T>(FrameRules.MixedOuterOrder(explicitOnly,f=>evidence(f).Box.X,f=>evidence(f).Box.Y,f=>evidence(f).Box.W,f=>evidence(f).Box.H,rank));
+   foreach(var f in explicitOnly)evidence(f).ExplicitSelection=explicitOuter.Contains(f);
    Evaluate(all.Select(evidence).ToList());
    var unique=new List<T>();
    foreach(var f in all.OrderByDescending(f=>evidence(f).Recommended).ThenByDescending(f=>evidence(f).Score)){
     var b=evidence(f).Box;
-    if(unique.Any(g=>FrameRules.Contains(b,evidence(g).Box)&&FrameRules.Contains(evidence(g).Box,b)))continue;
+    if(unique.Any(g=>SheetStructure.Same(b,evidence(g).Box)))continue;
     unique.Add(f);
    }
    if(!includePending)unique.RemoveAll(f=>!evidence(f).Recommended);
@@ -172,12 +201,13 @@ namespace Evan {
   public string Fingerprint{get;set;}
   public string Label{get;set;}
   public string CreatedUtc{get;set;}
+  public bool Negative{get;set;}
  }
  public sealed class FrameLibrary {
   public int Schema{get;set;}=1;
   public List<FramePattern> Patterns{get;set;}=new List<FramePattern>();
-  public static string DefaultPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Evan","frame-library-v2.json");
-  public static bool Valid(string s)=>s!=null&&System.Text.RegularExpressions.Regex.IsMatch(s,@"^geom1:[0-9a-f]{64}$");
+  public static string DefaultPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Evan","frame-library-v3.json");
+  public static bool Valid(string s)=>SheetStructure.Valid(s)||(s!=null&&System.Text.RegularExpressions.Regex.IsMatch(s,@"^geom1:[0-9a-f]{64}$"));
   public static FrameLibrary Read(string path){
    if(!File.Exists(path))return new FrameLibrary();
    if(new FileInfo(path).Length>4*1024*1024)throw new InvalidDataException("图框库过大");
@@ -185,15 +215,21 @@ namespace Evan {
    if(a==null||a.Schema!=1||a.Patterns==null||a.Patterns.Count>10000||a.Patterns.Any(p=>p==null||!Valid(p.Fingerprint)))throw new InvalidDataException("图框库格式不正确");
    return a;
   }
-  public static FrameLibrary Load(){return Read(DefaultPath);}
-  public bool Match(string s)=>Valid(s)&&Patterns.Any(p=>p.Fingerprint==s);
-  public bool Add(string s,string label){
-   if(!Valid(s)||Match(s))return false;
+  public static FrameLibrary Load(){return Read(File.Exists(DefaultPath)?DefaultPath:Path.Combine(Path.GetDirectoryName(DefaultPath),"frame-library-v2.json"));}
+  static bool Equivalent(string a,string b)=>Valid(a)&&Valid(b)&&(a==b||SheetStructure.Match(a,b));
+  public bool IsRejected(string s)=>Valid(s)&&Patterns.Any(p=>p.Negative&&Equivalent(p.Fingerprint,s));
+  public bool Match(string s)=>Valid(s)&&!IsRejected(s)&&Patterns.Any(p=>!p.Negative&&Equivalent(p.Fingerprint,s));
+  public bool Add(string s,string label)=>Record(s,label,false);
+  public bool Reject(string s,string label)=>Record(s,label,true);
+  bool Record(string s,string label,bool negative){
+   if(!Valid(s))return false;
+   var p=Patterns.FirstOrDefault(x=>x.Fingerprint==s);
+   if(p!=null){if(p.Negative==negative)return false;p.Negative=negative;return true;}
    if(Patterns.Count>=10000)throw new InvalidDataException("图框库已达到上限");
    label=(label??"图框").Trim();if(label.Length>100)label=label.Substring(0,100);
-   Patterns.Add(new FramePattern{Fingerprint=s,Label=label,CreatedUtc=DateTime.UtcNow.ToString("o")});return true;
+   Patterns.Add(new FramePattern{Fingerprint=s,Label=label,CreatedUtc=DateTime.UtcNow.ToString("o"),Negative=negative});return true;
   }
-  public int Merge(FrameLibrary other){int n=0;foreach(var p in other.Patterns)if(Add(p.Fingerprint,p.Label))n++;return n;}
+  public int Merge(FrameLibrary other){int n=0;foreach(var p in other.Patterns){if(p.Negative){if(Reject(p.Fingerprint,p.Label))n++;}else if(!IsRejected(p.Fingerprint)&&Add(p.Fingerprint,p.Label))n++;}return n;}
   public void Save(string path){
    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
    string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -202,6 +238,9 @@ namespace Evan {
   }
  }
 }
+
+
+
 
 
 

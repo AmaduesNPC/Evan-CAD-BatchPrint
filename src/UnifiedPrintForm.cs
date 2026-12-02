@@ -73,7 +73,7 @@ namespace Evan {
   public string ActionName;
   public UnifiedPrintForm(PrintSession s,List<string> devices,List<string> styles,Func<string,List<PaperChoice>> cache,Func<string,List<PaperChoice>> query){
    session=s;this.styles=styles;this.cache=cache;this.query=query;
-   Text="Evan 2.1.2 · 批量打印";ClientSize=new Size(1080,650);MinimumSize=new Size(1000,600);Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;StartPosition=FormStartPosition.Manual;
+   Text="Evan 2.1.3 · 批量打印";ClientSize=new Size(1080,650);MinimumSize=new Size(1000,600);Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;StartPosition=FormStartPosition.Manual;
    var area=Screen.PrimaryScreen.WorkingArea;Location=new Point(area.Left+12,area.Top+110);
    var top=new FlowLayoutPanel{Dock=DockStyle.Top,Height=80,Padding=new Padding(8),WrapContents=true};
    top.Controls.Add(new Label{Text="红框已选 / 橙框未选；仅打印当前筛选中的勾选项",AutoSize=true,Margin=new Padding(3,7,12,3)});
@@ -117,8 +117,8 @@ namespace Evan {
    var p2=new FlowLayoutPanel{WrapContents=false};p2.Controls.Add(copies);applyCopies=Add(p2,"应用份数",()=>{if(!Commit())return;s.Copies=(int)copies.Value;foreach(var r in visible)r.Copies=s.Copies;Rebuild();});p2.Controls.Add(new Label{Text="比例1:",AutoSize=true,Margin=new Padding(4,6,0,0)});p2.Controls.Add(scale);Put("份数/比例",p2,2,2);
    folder=new TextBox{Text=s.OutDir??"",Width=280};var p3=new FlowLayoutPanel{WrapContents=false};p3.Controls.Add(folder);Add(p3,"浏览",()=>{using(var d=new FolderBrowserDialog{SelectedPath=folder.Text})if(d.ShowDialog(this)==DialogResult.OK)folder.Text=d.SelectedPath;});Put("PDF目录",p3,0,3);
    var p4=new FlowLayoutPanel{WrapContents=true};p4.Controls.AddRange(new Control[]{weights,collate,open});Put("选项",p4,2,3);
-   var bottom=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=77,Padding=new Padding(7),WrapContents=true};
-   Add(bottom,"补选窗口",()=>Retry("add"));Add(bottom,"学习已勾选",()=>Retry("learn"));Add(bottom,"图框库",()=>Retry("library"));Add(bottom,"恢复原视图",()=>Retry("restore"));
+   var bottom=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=108,Padding=new Padding(7),WrapContents=true};
+   Add(bottom,"补选窗口",()=>Retry("add"));Add(bottom,"学习已勾选",()=>Retry("learn"));Add(bottom,"排除当前图框",()=>{if(grid.CurrentRow?.Tag is PrintRow rr){PreviewFrame=rr.Frame;Retry("reject");}});Add(bottom,"图框库",()=>Retry("library"));Add(bottom,"恢复原视图",()=>Retry("restore"));
    refresh=Add(bottom,"刷新纸张",async()=>await LoadMedia(true));
    remember.Margin=new Padding(5,7,6,0);bottom.Controls.Add(remember);start=Add(bottom,"开始打印",StartPrint);var cancel=Add(bottom,"取消",()=>{DialogResult=DialogResult.Cancel;Close();});cancel.DialogResult=DialogResult.Cancel;cancel.CausesValidation=false;CancelButton=cancel;
    summary=new Label{AutoSize=true,Margin=new Padding(5,8,3,0)};status=new Label{AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(5,8,3,0)};bottom.Controls.Add(summary);bottom.SetFlowBreak(summary,true);bottom.Controls.Add(status);
@@ -202,6 +202,9 @@ namespace Evan {
   static FrameRules.Bounds Box(FrameInfo f)=>new FrameRules.Bounds(f.MinX,f.MinY,f.MaxX-f.MinX,f.MaxY-f.MinY);
  }
 }
+
+
+
 
 
 

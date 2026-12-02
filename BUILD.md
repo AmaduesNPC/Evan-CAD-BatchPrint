@@ -11,3 +11,4 @@
 运行 scripts\Build.ps1 -Acad2027Dir "C:\Path\To\AutoCAD 2027" 构建所有目标；再运行 scripts\Pack.ps1 生成 AutoCAD 安装器及浩辰/中望测试包。
 编译时使用本机 .NET Framework csc.exe 创建 Windows x64 安装程序；安装程序只安装 Evan。关闭 CAD 后执行。浩辰/中望的测试包可解压后从 CAD 的 NETLOAD 命令加载对应 Evan.dll。
 项目通过 API 包编译不等于已在真实 CAD 版本中验证。不要将测试版标为稳定版。
+

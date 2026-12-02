@@ -28,7 +28,7 @@ public class BpPaperForm:Form {
  public List<PaperJob> Jobs;public PaperPrefs Settings;
  public BpPaperForm(List<double[]> frames,List<string> devices,List<string> styles,Func<string,List<PaperChoice>> query,PaperPrefs saved=null,Func<string,List<PaperChoice>> cache=null){
  this.frames=frames;this.query=query;this.cache=cache??(_=>new List<PaperChoice>());this.saved=saved??PaperPrefs.Load();
- Text="Evan-批打到纸张 | v2.1.2";ClientSize=new Size(850,510);MinimumSize=new Size(760,460);StartPosition=FormStartPosition.CenterScreen;Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
+ Text="Evan-批打到纸张 | v2.1.3";ClientSize=new Size(850,510);MinimumSize=new Size(760,460);StartPosition=FormStartPosition.CenterScreen;Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
  var top=new FlowLayoutPanel{Dock=DockStyle.Top,Height=45,Padding=new Padding(8),WrapContents=false};
  top.Controls.Add(new Label{Text="有效图框："+frames.Count+" 张",AutoSize=true,Margin=new Padding(4,8,18,0)});
  status=new Label{Text="读取本地纸张配置",AutoSize=true,Margin=new Padding(0,8,0,0)};top.Controls.Add(status);
@@ -121,6 +121,7 @@ public class BpPaperForm:Form {
  }
 }
 }
+
 
 
 

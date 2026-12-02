@@ -353,11 +353,9 @@ namespace Evan
                                     foreach(var f in ManualWindows(ed))session.Add(f,true);
                                     session.Filter="全部类型";session.PaperFilter="全部图幅";
                                 }else if(form.ActionName=="learn"){
-                                    var chosen=form.Selected.Select(r=>r.Frame).Where(f=>f.Evidence!=null&&f.Evidence.Border&&FrameLibrary.Valid(f.Evidence.Fingerprint)).ToList();
-                                    if(chosen.Count==0)ed.WriteMessage("\n没有可学习的稳定几何图框。");
-                                    else if(System.Windows.Forms.MessageBox.Show("将 "+chosen.Count+" 个图框的几何指纹加入图框库？","Evan",System.Windows.Forms.MessageBoxButtons.YesNo,System.Windows.Forms.MessageBoxIcon.Question,System.Windows.Forms.MessageBoxDefaultButton.Button2)==System.Windows.Forms.DialogResult.Yes){
-                                        try{var lib=FrameLibrary.Load();int n=0;foreach(var f in chosen)if(lib.Add(f.Evidence.Fingerprint,f.Evidence.Label))n++;lib.Save(FrameLibrary.DefaultPath);ed.WriteMessage("\n新增图框指纹 "+n+" 条。");}catch(System.Exception e){ed.WriteMessage("\n学习保存失败："+e.Message);}
-                                    }
+                                    SaveLearning(ed,form.Selected.Select(r=>r.Frame));
+                                }else if(form.ActionName=="reject"){
+                                    if(form.PreviewFrame!=null){SaveLearning(ed,new[]{form.PreviewFrame},true);}
                                 }else if(form.ActionName=="library")ShowLibrary(ed);
                                 continue;
                             }
@@ -623,7 +621,62 @@ namespace Evan
         }
 
         // ---------- 图框学习：选一个真实图框块，自动记录块名+属性标签映射 ----------
-        [CommandMethod("EVANTEACH", CommandFlags.Modal)]
+        [CommandMethod("EVANTEACH",CommandFlags.Modal)]
+        public void TeachRegion(){
+            var doc=Application.DocumentManager.MdiActiveDocument;if(doc==null)return;var ed=doc.Editor;
+            ed.WriteMessage("\n框选一张或多张完整图纸（散线/多段线/图块均可），回车后只勾选真正外框。学习不会修改DWG。");
+            var prefs=new BpPreferences{RecognizeBlocks=true,RecognizeRectangles=true,RecognizeLines=true};
+            List<FrameInfo> frames;
+            using(var tr=doc.Database.TransactionManager.StartTransaction()){
+                frames=CollectFrames(ed,doc.Database,tr,false,null,null,prefs,false,true);
+                tr.Commit();
+            }
+            if(frames.Count==0)ed.WriteMessage("\n没有提取到闭合矩形边界；可以指定实际外框角点后再识别。");
+            var selected=new List<FrameInfo>();
+            while(true){
+                using(var review=new CandidateReview(frames,selected,true)){
+                    using(var marks=new FrameMarks()){
+                        review.MarksChanged+=marks.Refresh;review.FocusChanged+=marks.Focus;
+                        try{ed.SetImpliedSelection(new ObjectId[0]);}catch{}
+                        Application.ShowModalDialog(review);
+                    }
+                    if(review.DialogResult==System.Windows.Forms.DialogResult.OK){SaveLearning(ed,review.Selected,review.Negative);return;}
+                    if(review.DialogResult!=System.Windows.Forms.DialogResult.Retry||!review.AddWindow)return;
+                    selected=review.Selected??new List<FrameInfo>();
+                }
+                ed.WriteMessage("\n请精确点取每张图纸外框的两个对角点，回车结束；无需将散线合并。");
+                foreach(var window in ManualWindows(ed)){
+                    var b=new FrameRules.Bounds(window.MinX,window.MinY,window.MaxX-window.MinX,window.MaxY-window.MinY);
+                    double e=Math.Min(b.W,b.H)*.02;
+                    var region=new FrameRules.Bounds(b.X-e,b.Y-e,b.W+2*e,b.H+2*e);
+                    List<FrameInfo> candidates;
+                    using(var tr=doc.Database.TransactionManager.StartTransaction()){
+                        candidates=CollectFrames(ed,doc.Database,tr,true,null,null,prefs,false,true,region);tr.Commit();
+                    }
+                    double Distance(FrameInfo f){var q=f.Evidence.Box;return (Math.Abs(q.X-b.X)+Math.Abs(q.Y-b.Y)+Math.Abs(q.X+q.W-b.X-b.W)+Math.Abs(q.Y+q.H-b.Y-b.H))/Math.Min(b.W,b.H);}
+                    var found=candidates.Where(f=>f.Evidence!=null&&f.Evidence.Border&&(FrameLibrary.Valid(f.Evidence.StructureFingerprint)||FrameLibrary.Valid(f.Evidence.Fingerprint))&&Distance(f)<=.08).OrderBy(Distance).FirstOrDefault();
+                    if(found==null){ed.WriteMessage("\n指定位置没有可验证的稳定边框特征，未学习。可检查是否四边完整。");continue;}
+                    var existing=frames.FirstOrDefault(f=>f.Evidence!=null&&SheetStructure.Same(f.Evidence.Box,found.Evidence.Box));
+                    if(existing==null){frames.Add(found);existing=found;}
+                    if(!selected.Contains(existing))selected.Add(existing);
+                }
+            }
+        }
+        void SaveLearning(Editor ed,IEnumerable<FrameInfo> frames,bool negative=false){
+            var selected=frames.ToList();
+            // Negative learning uses only exact geometry, never broad structural similarity.
+            string Key(FrameInfo f)=>negative?f.Evidence?.Fingerprint:f.Evidence?.StructureFingerprint??f.Evidence?.Fingerprint;
+            var chosen=selected.Where(f=>f.Evidence!=null&&f.Evidence.Border&&FrameLibrary.Valid(Key(f))).ToList();
+            if(chosen.Count==0){System.Windows.Forms.MessageBox.Show("选中项没有可验证的稳定图框特征。请框选完整四边、内框及标题栏，或使用手动窗口打印。","Evan 图框学习");return;}
+            if(System.Windows.Forms.MessageBox.Show((negative?"记录为非图框（仅排除完全匹配的几何样本）":"学习选中的真实图框")+" "+chosen.Count+" 张？"+(selected.Count>chosen.Count?"\n另有 "+(selected.Count-chosen.Count)+" 张缺乏稳定特征，未纳入。":""),"Evan 图框学习",System.Windows.Forms.MessageBoxButtons.YesNo,System.Windows.Forms.MessageBoxIcon.Question,System.Windows.Forms.MessageBoxDefaultButton.Button2)!=System.Windows.Forms.DialogResult.Yes)return;
+            try{
+                var lib=FrameLibrary.Load();int n=0;foreach(var f in chosen)if(negative?lib.Reject(Key(f),f.Evidence.Label):lib.Add(Key(f),f.Evidence.Label))n++;
+                lib.Save(FrameLibrary.DefaultPath);
+                System.Windows.Forms.MessageBox.Show("已保存 "+n+" 条新/更新记录。下一次框选识别生效；本次列表不会自动改变。","Evan 图框学习");
+            }catch(System.Exception e){System.Windows.Forms.MessageBox.Show("图框库保存失败："+e.Message,"Evan");}
+        }
+
+        [CommandMethod("EVANTEACHBLOCK", CommandFlags.Modal)]
         public void BpTeach()
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
@@ -2094,7 +2147,7 @@ namespace Evan
         }
 
         // ---------- 图框收集 ----------
-        List<FrameInfo> CollectFrames(Editor ed, Database db, Transaction tr, bool autoMode, string matchBlock=null,string matchLayer=null,BpPreferences prefs=null,bool offerManual=false,bool includeReview=false)
+        List<FrameInfo> CollectFrames(Editor ed, Database db, Transaction tr, bool autoMode, string matchBlock=null,string matchLayer=null,BpPreferences prefs=null,bool offerManual=false,bool includeReview=false,FrameRules.Bounds region=null)
         {
             List<FrameInfo> frames = new List<FrameInfo>();
             // 只认模型空间实体：SelectAll/GetSelection 会跨布局拿到图纸空间实体，
@@ -2103,7 +2156,7 @@ namespace Evan
             ObjectId msId = bt0[BlockTableRecord.ModelSpace];
 
             PromptSelectionResult res;
-            if (autoMode)
+            if (autoMode||region!=null)
             {
                 SelectionFilter filter = new SelectionFilter(new TypedValue[] {
                     new TypedValue((int)DxfCode.Start, "INSERT,LWPOLYLINE,POLYLINE,LINE")
@@ -2128,6 +2181,7 @@ namespace Evan
                 Entity ent = tr.GetObject(so.ObjectId, OpenMode.ForRead) as Entity;
                 if (ent == null) continue;
                 if (ent.OwnerId != msId) continue;
+                if(region!=null){try{var ex0=ent.GeometricExtents;var b0=new FrameRules.Bounds(ex0.MinPoint.X,ex0.MinPoint.Y,ex0.MaxPoint.X-ex0.MinPoint.X,ex0.MaxPoint.Y-ex0.MinPoint.Y);if(!FrameRules.Contains(region,b0))continue;}catch{continue;}}
                 try{
                     var eb=ent.GeometricExtents;var bb=new FrameRules.Bounds(eb.MinPoint.X,eb.MinPoint.Y,eb.MaxPoint.X-eb.MinPoint.X,eb.MaxPoint.Y-eb.MinPoint.Y);contents.Add(bb);
                     if(!(ent is DBText)&&!(ent is MText)&&!(ent is AttributeReference)&&!(ent is AttributeDefinition))
@@ -2234,8 +2288,8 @@ namespace Evan
                 e.Learned=library.Match(e.Fingerprint);
             }
             int candidateCount=frames.Count;
-            frames=FrameEngine.Resolve(frames,f=>f.Evidence,f=>f.FrameRank,contents,includeReview);
-            ed.WriteMessage("\nEvan 2.0: 推荐 "+frames.Count(f=>f.Evidence.Recommended)+" 张，待确认 "+frames.Count(f=>!f.Evidence.Recommended)+" 张（原始候选 "+candidateCount+"）。\n");
+            frames=FrameEngine.Resolve(frames,f=>f.Evidence,f=>f.FrameRank,contents,includeReview,library);
+            ed.WriteMessage("\nEvan 2.1.3: 推荐 "+frames.Count(f=>f.Evidence.Recommended)+" 张，待确认 "+frames.Count(f=>!f.Evidence.Recommended)+" 张（原始候选 "+candidateCount+"）。\n");
             if(frames.Count==0&&offerManual){
                 var options=new PromptKeywordOptions("\n未识别外框。是否手动逐张指定打印窗口？[Yes/No] <No>: ");
                 options.Keywords.Add("Yes");options.Keywords.Add("No");options.Keywords.Default="No";options.AllowNone=true;
@@ -2305,10 +2359,7 @@ namespace Evan
                         var extra=ManualWindows(ed);
                         frames.AddRange(extra);selected.AddRange(extra);
                     }else if(review.Learn){
-                        var candidates=selected.Where(f=>f.Evidence!=null&&f.Evidence.Border&&FrameLibrary.Valid(f.Evidence.Fingerprint)).ToList();
-                        if(candidates.Count==0){ed.WriteMessage("\n当前勾选没有稳定的矩形几何指纹；简单空框和任意手动窗口不自动学习。");continue;}
-                        if(System.Windows.Forms.MessageBox.Show("将勾选中的 "+candidates.Count+" 个可验证几何图框加入学习库？","Evan 图框学习",System.Windows.Forms.MessageBoxButtons.YesNo)!=System.Windows.Forms.DialogResult.Yes)continue;
-                        try{var lib=FrameLibrary.Load();int n=0;foreach(var f in candidates)if(lib.Add(f.Evidence.Fingerprint,f.Evidence.Label))n++;lib.Save(FrameLibrary.DefaultPath);ed.WriteMessage("\n图框库新增 "+n+" 条。");}catch(System.Exception ex){ed.WriteMessage("\n图框库保存失败："+ex.Message);}
+                        SaveLearning(ed,selected);
                     }else if(review.Manage){ShowLibrary(ed);}
                 }
             }
@@ -2532,6 +2583,8 @@ namespace Evan
         }
     }
 }
+
+
 
 
 
