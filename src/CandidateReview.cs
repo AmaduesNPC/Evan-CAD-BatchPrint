@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -12,7 +12,7 @@ namespace Evan {
   public List<FrameInfo> Selected;public bool AddWindow;public bool Learn;public bool Manage;public bool Negative;
   public CandidateReview(List<FrameInfo> items,IEnumerable<FrameInfo> initial=null,bool teaching=false){
    frames=items;foreach(var f in initial??items.Where(f=>f.Evidence==null||f.Evidence.Recommended))selected.Add(f);
-   Text=teaching?"Evan 2.1.3 · 框选图框学习":"Evan 2.1.3 · 图框识别确认";StartPosition=FormStartPosition.Manual;ClientSize=new Size(790,455);Location=new Point(Screen.PrimaryScreen.WorkingArea.Left+16,Screen.PrimaryScreen.WorkingArea.Top+130);MinimumSize=new Size(690,360);Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
+   Text=teaching?"Evan 2.1.4 · 框选图框学习":"Evan 2.1.4 · 图框识别确认";StartPosition=FormStartPosition.Manual;ClientSize=new Size(790,455);Location=new Point(Screen.PrimaryScreen.WorkingArea.Left+16,Screen.PrimaryScreen.WorkingArea.Top+130);MinimumSize=new Size(690,360);Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
    var top=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,Padding=new Padding(8)};
    top.Controls.Add(new Label{Text=teaching?"只勾选真实外框后保存；若候选难找，点击指定外框。":"推荐 "+items.Count(f=>f.Evidence==null||f.Evidence.Recommended)+" 张；红框已选，橙框未选。编号与图上一致。",AutoSize=true});
    showAll=new CheckBox{Text="显示低分候选",AutoSize=true};top.Controls.Add(showAll);
@@ -79,6 +79,7 @@ namespace Evan {
   void Reload(){list.Items.Clear();foreach(var p in lib.Patterns)list.Items.Add((p.Negative?"[排除] ":"[图框] ")+(p.Label??"图框")+" | "+p.Fingerprint.Substring(0,Math.Min(20,p.Fingerprint.Length)));}
  }
 }
+
 
 
 

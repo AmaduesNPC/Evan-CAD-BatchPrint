@@ -12,3 +12,5 @@
 编译时使用本机 .NET Framework csc.exe 创建 Windows x64 安装程序；安装程序只安装 Evan。关闭 CAD 后执行。浩辰/中望的测试包可解压后从 CAD 的 NETLOAD 命令加载对应 Evan.dll。
 项目通过 API 包编译不等于已在真实 CAD 版本中验证。不要将测试版标为稳定版。
 
+
+打印几何数值回归：dotnet run --project tests\PlotGeometry\Test.csproj -c Release

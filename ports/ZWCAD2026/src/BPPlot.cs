@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 // Evan.cs — AutoCAD 批量打印 MVP（原创实现）
 // 功能：识别模型空间图框（图块/闭合多段线），按打印比例自动匹配纸张，
 //       逐框输出 PDF（DWG To PDF.pc3，精确比例，居中）。
@@ -1779,7 +1779,7 @@ namespace Evan
                 double maxA = 0;
                 foreach (Media m in medias)
                     if (m.W * m.H > maxA) { maxA = m.W * m.H; best = m; }
-                rot = 0;
+                if(best!=null)rot=PlotGeometry.Rotation(nw,nh,best.W,best.H,null);
             }
             else if (rot == 90
                 ? (best.H < nw - 0.01 || best.W < nh - 0.01)
@@ -1791,7 +1791,7 @@ namespace Evan
             return best;
         }
 
-        public static Media FixedMedia(List<Media> medias,string paper,double w,double h,out int rot)
+        public static Media FixedMedia(List<Media> medias,string paper,double w,double h,out int rot,string direction=null)
         {
             rot=0;
             double sw,sh;
@@ -1799,11 +1799,34 @@ namespace Evan
             Media best=null;
             foreach(Media m in medias){
                 if(Math.Abs(Math.Min(m.W,m.H)-sw)>1.5||Math.Abs(Math.Max(m.W,m.H)-sh)>1.5) continue;
-                if(best==null||(!best.CanonicalName.Contains("full_bleed")&&m.CanonicalName.Contains("full_bleed"))) best=m;
+                if(best==null||(!best.CanonicalName.Contains("full_bleed")&&m.CanonicalName.Contains("full_bleed"))||(best.CanonicalName.Contains("full_bleed")==m.CanonicalName.Contains("full_bleed")&&PlotGeometry.Rotation(w,h,m.W,m.H,direction)==0&&PlotGeometry.Rotation(w,h,best.W,best.H,direction)!=0)) best=m;
             }
-            if(best!=null) rot=(best.W>best.H)==(w>h)?0:90;
+            if(best!=null) rot=PlotGeometry.Rotation(w,h,best.W,best.H,direction);
             return best;
         }
+        // Autodesk SetPlotWindowArea expects DCS, not WCS. Use the live view target,
+        // not the UCS origin or view center. Reject unsupported oblique/twisted views
+        // rather than expanding the rectangle into adjacent sheets.
+        Extents2d PlotWindowDcs(Document doc,double x1,double y1,double x2,double y2){
+            using(var view=doc.Editor.GetCurrentView()){
+                var v=view.ViewDirection;
+                if(!PlotGeometry.AlignedTop(v.X,v.Y,v.Z,view.ViewTwist))
+                    throw new System.Exception("当前视图不是世界坐标俯视图；请执行 PLAN 并选择 World，再打印，防止旋转视图截取邻图。");
+                var m=Matrix3d.PlaneToWorld(v);
+                m=Matrix3d.Displacement(view.Target-Point3d.Origin)*m;
+                m=Matrix3d.Rotation(-view.ViewTwist,v,view.Target)*m;
+                m=m.Inverse();
+                var corners=new[]{new Point3d(x1,y1,0),new Point3d(x2,y1,0),new Point3d(x2,y2,0),new Point3d(x1,y2,0)};
+                var xs=new double[4];var ys=new double[4];
+                for(int i=0;i<4;i++){var q=corners[i].TransformBy(m);xs[i]=q.X;ys[i]=q.Y;}
+                var box=PlotGeometry.Bounds(xs,ys);
+                double tol=Math.Max(1e-6,Math.Max(x2-x1,y2-y1)*1e-7);
+                if(Math.Abs(box[2]-box[0]-(x2-x1))>tol||Math.Abs(box[3]-box[1]-(y2-y1))>tol)
+                    throw new System.Exception("打印窗口转换后尺寸不一致；已停止打印。");
+                return new Extents2d(box[0],box[1],box[2],box[3]);
+            }
+        }
+
         // ---------- 单页设置构建（选纸+窗口+比例+校验；不含引擎提交） ----------
         PlotInfo BuildPage(PlotSettingsValidator val,
             Layout lay, FrameInfo f, int scale, List<Media> medias, Document doc, string ctb, double margin,
@@ -1842,7 +1865,7 @@ namespace Evan
                                 if(!string.IsNullOrEmpty(f.CanonicalPaper)){
                     best=medias.Find(m=>m.CanonicalName==f.CanonicalPaper);
                     rot=best!=null&&((best.W>best.H)!=(nw>nh))?90:0;
-                }else best=FixedMedia(medias,f.FixedPaper,nw,nh,out rot);
+                }else best=FixedMedia(medias,f.FixedPaper,nw,nh,out rot,f.ForceOrientation);
                 if(best==null) throw new System.Exception("找不到指定纸张 "+f.FixedPaper);
                 if(f.ForceOrientation=="横向")rot=best.W>=best.H?0:90;
                 else if(f.ForceOrientation=="纵向")rot=best.W<=best.H?0:90;
@@ -1858,6 +1881,8 @@ namespace Evan
             rotUsed = rot;
 
             // detached 覆盖设置（官方窗口打印范式），Validate 的匹配不会覆盖显式媒体
+            step = "WCS-DCS";
+            var plotWindow=PlotWindowDcs(doc,wMinX,wMinY,wMaxX,wMaxY);
             step = "new PlotSettings";
             PlotSettings po = new PlotSettings(lay.ModelType);
             step = "SetPlotConfigurationName";
@@ -1867,7 +1892,7 @@ namespace Evan
             step = "SetCanonicalMediaName(" + best.CanonicalName + ")";
             val.SetCanonicalMediaName(po, best.CanonicalName);
             step = "SetPlotWindowArea";
-            val.SetPlotWindowArea(po, new Extents2d(wMinX, wMinY, wMaxX, wMaxY));
+            val.SetPlotWindowArea(po, plotWindow);
             step = "SetPlotType";
             val.SetPlotType(po, ZwSoft.ZwCAD.DatabaseServices.PlotType.Window);
             step = "SetPlotOrigin";
@@ -2289,7 +2314,7 @@ namespace Evan
             }
             int candidateCount=frames.Count;
             frames=FrameEngine.Resolve(frames,f=>f.Evidence,f=>f.FrameRank,contents,includeReview,library);
-            ed.WriteMessage("\nEvan 2.1.3: 推荐 "+frames.Count(f=>f.Evidence.Recommended)+" 张，待确认 "+frames.Count(f=>!f.Evidence.Recommended)+" 张（原始候选 "+candidateCount+"）。\n");
+            ed.WriteMessage("\nEvan 2.1.4: 推荐 "+frames.Count(f=>f.Evidence.Recommended)+" 张，待确认 "+frames.Count(f=>!f.Evidence.Recommended)+" 张（原始候选 "+candidateCount+"）。\n");
             if(frames.Count==0&&offerManual){
                 var options=new PromptKeywordOptions("\n未识别外框。是否手动逐张指定打印窗口？[Yes/No] <No>: ");
                 options.Keywords.Add("Yes");options.Keywords.Add("No");options.Keywords.Default="No";options.AllowNone=true;
@@ -2583,6 +2608,8 @@ namespace Evan
         }
     }
 }
+
+
 
 
 

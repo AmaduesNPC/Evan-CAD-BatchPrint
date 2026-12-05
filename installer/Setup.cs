@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -40,7 +40,7 @@ class Setup {
   }
   return all;
  }
- static void Log(string msg,bool silent){if(silent)Console.WriteLine(msg);else MessageBox.Show(msg,"Evan 2.1.3 TEST",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+ static void Log(string msg,bool silent){if(silent)Console.WriteLine(msg);else MessageBox.Show(msg,"Evan 2.1.4 TEST",MessageBoxButtons.OK,MessageBoxIcon.Information);}
  static bool Busy(){return Process.GetProcessesByName("acad").Length>0||Process.GetProcessesByName("accoreconsole").Length>0;}
  static void RemoveRegistration(){using(var root=Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Autodesk\AutoCAD",true)){if(root==null)return;foreach(var s in Series)using(var sk=root.OpenSubKey(s,true)){if(sk==null)continue;foreach(var p in sk.GetSubKeyNames())using(var pk=sk.OpenSubKey(p+"\\Applications",true)){if(pk!=null)pk.DeleteSubKeyTree("EvanCADPrint",false);}}}}
  static void Install(Host h,ZipArchive zip){
@@ -53,7 +53,7 @@ class Setup {
    }
    foreach(var n in new[]{"LICENSE-BPPlot.txt","LICENSE-PDFsharp.txt","README.txt"}){var e=zip.GetEntry(n);if(e!=null)using(var a=e.Open())using(var b=File.Create(Path.Combine(tmp,n)))a.CopyTo(b);}
    var manifest=new XDocument(new XDeclaration("1.0","utf-8",null),
-    new XElement("ApplicationPackage",new XAttribute("SchemaVersion","1.0"),new XAttribute("AppVersion","2.1.3"),new XAttribute("Name","Evan 2.1.3 TEST"),new XAttribute("Author","Evan / BPPlot (hwdemtv)"),
+    new XElement("ApplicationPackage",new XAttribute("SchemaVersion","1.0"),new XAttribute("AppVersion","2.1.4"),new XAttribute("Name","Evan 2.1.4 TEST"),new XAttribute("Author","Evan / BPPlot (hwdemtv)"),
      new XElement("CompanyDetails",new XAttribute("Name","Evan")),
      new XElement("RuntimeRequirements",new XAttribute("OS","Win64"),new XAttribute("Platform","AutoCAD"),new XAttribute("SeriesMin",h.Series),new XAttribute("SeriesMax",h.Series)),
      new XElement("Components",new XElement("ComponentEntry",new XAttribute("AppName","EvanCADPrint"),new XAttribute("LoadOnAutoCADStartup","True"),new XAttribute("ModuleName","./Contents/Evan.dll"),new XAttribute("AppType","NET")))));
@@ -66,7 +66,7 @@ class Setup {
   using(var root=Registry.CurrentUser.OpenSubKey(h.Key,true)){
    if(root==null)return; // package auto-loader handles fresh profiles
    using(var k=root.CreateSubKey("Applications\\EvanCADPrint")){
-    k.SetValue("DESCRIPTION","Evan 2.1.3 TEST CAD batch printing");k.SetValue("LOADCTRLS",6,RegistryValueKind.DWord);k.SetValue("MANAGED",1,RegistryValueKind.DWord);k.SetValue("LOADER",Path.Combine(Bundle(h.Series),"Contents","Evan.dll"));
+    k.SetValue("DESCRIPTION","Evan 2.1.4 TEST CAD batch printing");k.SetValue("LOADCTRLS",6,RegistryValueKind.DWord);k.SetValue("MANAGED",1,RegistryValueKind.DWord);k.SetValue("LOADER",Path.Combine(Bundle(h.Series),"Contents","Evan.dll"));
     using(var c=k.CreateSubKey("COMMANDS"))foreach(var n in Commands)c.SetValue(n,n);
    }
   }
@@ -74,13 +74,13 @@ class Setup {
  [STAThread] static int Main(string[] args){
   bool dry=args.Contains("/inspect"),silent=args.Contains("/silent")||dry,uninstall=args.Contains("/uninstall");
   try{
-   if(uninstall){if(Busy())throw new Exception("请先关闭 AutoCAD。");if(!silent&&MessageBox.Show("卸载 Evan 2.1.3 TEST？保留其他插件。","Evan",MessageBoxButtons.YesNo)!=DialogResult.Yes)return 0;RemoveRegistration();foreach(var s in Series){string b=Bundle(s);if(Directory.Exists(b))Directory.Delete(b,true);}Log("Evan 已卸载。CAD 持久菜单如有残留可用 CUIUNLOAD 卸载 EVANPRINT。",silent);return 0;}
+   if(uninstall){if(Busy())throw new Exception("请先关闭 AutoCAD。");if(!silent&&MessageBox.Show("卸载 Evan 2.1.4 TEST？保留其他插件。","Evan",MessageBoxButtons.YesNo)!=DialogResult.Yes)return 0;RemoveRegistration();foreach(var s in Series){string b=Bundle(s);if(Directory.Exists(b))Directory.Delete(b,true);}Log("Evan 已卸载。CAD 持久菜单如有残留可用 CUIUNLOAD 卸载 EVANPRINT。",silent);return 0;}
    var hosts=Detect();var groups=hosts.GroupBy(h=>h.Series).ToList();var valid=groups.Where(g=>g.All(h=>h.Target!=null)&&g.Select(h=>h.Target).Distinct().Count()==1).ToList();
    string desc=string.Join("\r\n",hosts.Select(h=>h.Product+" → "+(h.Target??"运行时无法确定，跳过")));
    if(dry){Console.WriteLine(desc);Console.WriteLine("Installable series: "+valid.Count);return valid.Count>0?0:2;}
    if(Busy())throw new Exception("请先保存并完全关闭 AutoCAD 后再安装。");
    if(valid.Count==0)throw new Exception("未检测到可适配的 AutoCAD 2021—2027 完整版。\r\n"+desc);
-   if(!silent&&MessageBox.Show("安装 Evan 2.1.3 TEST 到以下已检测的 CAD：\r\n"+desc+"\r\n原 BPPlot 和 MSteel 不改动。未实机验证版本仅用于测试。","Evan 2.1.3 TEST 安装",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;
+   if(!silent&&MessageBox.Show("安装 Evan 2.1.4 TEST 到以下已检测的 CAD：\r\n"+desc+"\r\n原 BPPlot 和 MSteel 不改动。未实机验证版本仅用于测试。","Evan 2.1.4 TEST 安装",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;
    Directory.CreateDirectory(Root);
    using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
     foreach(var g in valid){Install(g.First(),zip);foreach(var h in g)Register(h);}
@@ -89,6 +89,7 @@ class Setup {
   }catch(Exception e){Log("操作失败："+e.Message,silent);return 1;}
  }
 }
+
 
 
 

@@ -1,7 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup>
  <CadFramework Condition="'$(CadFramework)'==''">net48</CadFramework><TargetFramework>$(CadFramework)</TargetFramework>
- <UseWindowsForms>true</UseWindowsForms><UseWPF>true</UseWPF><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AssemblyName>Evan</AssemblyName><RootNamespace>Evan</RootNamespace><PlatformTarget>x64</PlatformTarget><LangVersion>latest</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><Version>2.1.3</Version><Product>Evan</Product><Description>Evan CAD batch printing</Description>
+ <UseWindowsForms>true</UseWindowsForms><UseWPF>true</UseWPF><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AssemblyName>Evan</AssemblyName><RootNamespace>Evan</RootNamespace><PlatformTarget>x64</PlatformTarget><LangVersion>latest</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><Version>2.1.4</Version><Product>Evan</Product><Description>Evan CAD batch printing</Description>
  <CadApiVersion Condition="'$(CadApiVersion)'==''">26.0.0</CadApiVersion>
 </PropertyGroup>
 <ItemGroup><Compile Include="src\*.cs"/><Reference Include="PdfSharp"><HintPath>..\..\libs\PdfSharp.dll</HintPath><Private>true</Private></Reference></ItemGroup>
@@ -19,6 +19,7 @@
  <Reference Include="Microsoft.CSharp"/>
 </ItemGroup>
 </Project>
+
 
 
 

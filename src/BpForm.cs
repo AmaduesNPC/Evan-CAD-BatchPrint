@@ -1,4 +1,4 @@
-﻿// BpForm.cs — EVANPLOT 出图对话框（③）
+// BpForm.cs — EVANPLOT 出图对话框（③）
 // 列表勾选、逐框改比例/文件名、纸张预览、黑白/留白/合成单PDF、输出目录
 using System;
 using System.Collections.Generic;
@@ -40,7 +40,7 @@ namespace Evan
 
         void BuildUi()
         {
-            Text = "Evan 批量出图 v2.1.3（高级列表） — " + _dwgName;
+            Text = "Evan 批量出图 v2.1.4（高级列表） — " + _dwgName;
             Width = 1000; Height = 640;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;   // 高 DPI 屏不再整体偏小
@@ -239,6 +239,7 @@ namespace Evan
         }
     }
 }
+
 
 
 

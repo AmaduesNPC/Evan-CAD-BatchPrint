@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using Gssoft.Gscad.ApplicationServices;
@@ -50,10 +50,11 @@ namespace Evan {
    }catch(System.Exception e){try{Application.DocumentManager.MdiActiveDocument.Editor.WriteMessage("\nEvan 菜单初始化失败："+e.Message+"\n可在命令行输入 EVANPLOT 或 EVANPAPER。\n");}catch{}}
   }
   [CommandMethod("EVANMENU")]public void Menu(){try{Application.SetSystemVariable("MENUBAR",1);}catch{}Install();}
-  [CommandMethod("EVANHELP")]public void Help(){Application.ShowAlertDialog("Evan 2.1.3 批量打印\nEVANPLOT 批量 PDF / EVANPAPER 实体打印\nEVANWINDOW / EVANPAPERWINDOW 手动窗口\nEVANSETTINGS 打印设置 / EVANLIBRARY 图框学习库");}
-  [CommandMethod("EVANABOUT")]public void About(){Application.ShowAlertDialog("Evan 2.1.3 — CAD 批量打印\n开源社区测试版\n基于 BPPlot，原作者 hwdemtv (MIT)\nhttps://github.com/hwdemtv/batchplot-plugin\n许可文本随安装包分发。");}
+  [CommandMethod("EVANHELP")]public void Help(){Application.ShowAlertDialog("Evan 2.1.4 批量打印\nEVANPLOT 批量 PDF / EVANPAPER 实体打印\nEVANWINDOW / EVANPAPERWINDOW 手动窗口\nEVANSETTINGS 打印设置 / EVANLIBRARY 图框学习库");}
+  [CommandMethod("EVANABOUT")]public void About(){Application.ShowAlertDialog("Evan 2.1.4 — CAD 批量打印\n开源社区测试版\n基于 BPPlot，原作者 hwdemtv (MIT)\nhttps://github.com/hwdemtv/batchplot-plugin\n许可文本随安装包分发。");}
  }
 }
+
 
 
 

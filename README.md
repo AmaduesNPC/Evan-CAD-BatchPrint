@@ -1,8 +1,16 @@
-﻿# Evan CAD Batch Print
+# Evan CAD Batch Print
 
 免费、开源的 Windows CAD 批量打印插件。基于 [BPPlot](https://github.com/hwdemtv/batchplot-plugin)（hwdemtv，MIT），在其基础上扩展了图框识别、图框学习和统一打印流程。Evan 是独立衍生项目，不代表 Autodesk、浩辰、中望或 MSteel。
 
-当前版本：**2.1.3（社区测试版）**。
+当前版本：**2.1.4（社区测试版）**。
+
+## 2.1.4 更新
+- 共用打印窗口构建执行 WCS → DCS 四角坐标转换，校验窗口尺寸，针对视图目标不在原点导致的打印偏移。
+- 固定 PDF 纸张优先匹配横纵向原生纸张，优化超大图幅的适配方向。
+- 非世界坐标俯视或有视图旋转时，提示执行 PLAN → World 后再打印，避免错误裁切。暂不支持任意旋转视图出图。
+- 图框识别及学习算法沿用 2.1.3。数值回归与编译验证通过，实际 PDF 和实体出纸仍需实机验证。
+
+[下载 2.1.4-beta](https://github.com/AmaduesNPC/Evan-CAD-BatchPrint/releases/tag/v2.1.4-beta)
 
 ## 2.1.3 更新
 - 降低普通散线矩形、梁及表格的误推荐，新增内外框配对、角部网格和重叠/总包络判断。
@@ -49,5 +57,6 @@
 
 ## 许可证
 MIT，保留原始 BPPlot 版权声明（LICENSE）。PDFsharp 1.50.5147.0 使用 MIT 许可证，见 licenses/PDFsharp-LICENSE.txt。CAD 主程序和 API 的使用仍须遵循各厂商的许可证。
+
 
 

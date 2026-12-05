@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -73,7 +73,7 @@ namespace Evan {
   public string ActionName;
   public UnifiedPrintForm(PrintSession s,List<string> devices,List<string> styles,Func<string,List<PaperChoice>> cache,Func<string,List<PaperChoice>> query){
    session=s;this.styles=styles;this.cache=cache;this.query=query;
-   Text="Evan 2.1.3 · 批量打印";ClientSize=new Size(1080,650);MinimumSize=new Size(1000,600);Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;StartPosition=FormStartPosition.Manual;
+   Text="Evan 2.1.4 · 批量打印";ClientSize=new Size(1080,650);MinimumSize=new Size(1000,600);Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;StartPosition=FormStartPosition.Manual;
    var area=Screen.PrimaryScreen.WorkingArea;Location=new Point(area.Left+12,area.Top+110);
    var top=new FlowLayoutPanel{Dock=DockStyle.Top,Height=80,Padding=new Padding(8),WrapContents=true};
    top.Controls.Add(new Label{Text="红框已选 / 橙框未选；仅打印当前筛选中的勾选项",AutoSize=true,Margin=new Padding(3,7,12,3)});
@@ -202,6 +202,7 @@ namespace Evan {
   static FrameRules.Bounds Box(FrameInfo f)=>new FrameRules.Bounds(f.MinX,f.MinY,f.MaxX-f.MinX,f.MaxY-f.MinY);
  }
 }
+
 
 
 
